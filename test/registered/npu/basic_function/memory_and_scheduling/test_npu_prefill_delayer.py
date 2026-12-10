@@ -3,7 +3,6 @@ import os
 import re
 import time
 import unittest
-from types import SimpleNamespace
 from typing import Optional
 
 import openai
@@ -14,9 +13,9 @@ from sglang.srt.utils import kill_process_tree
 from sglang.test.ascend.e2e.test_npu_performance_utils import (
     MOONLIGHT_16B_A3B_MODEL_PATH,
 )
+from sglang.test.ascend.npu_eval_accuracy_kit import NPUGSM8KMixin
 from sglang.test.ascend.test_ascend_utils import QWEN3_0_6B_WEIGHTS_PATH
 from sglang.test.ci.ci_register import register_npu_ci
-from sglang.test.run_eval import run_eval
 from sglang.test.test_utils import (
     DEFAULT_TIMEOUT_FOR_SERVER_LAUNCH,
     DEFAULT_URL_FOR_TEST,
@@ -294,54 +293,66 @@ class TestPrefillDelayerTokenUsageLowWatermark(CustomTestCase):
             kill_process_tree(process.pid)
 
 
-class TestPrefillDelayerAccuracy(CustomTestCase):
-    """Testcase: Verify that model accuracy on mgsm_en dataset > 0.57
-    both when PrefillDelayer is enabled and disabled.
+def _launch_accuracy_server(prefill_delayer: bool):
+    return _launch_server(
+        prefill_delayer=prefill_delayer,
+        model=MOONLIGHT_16B_A3B_MODEL_PATH,
+        base_url=DEFAULT_URL_FOR_TEST,
+        other_args=[
+            # Not really needed, only to test support non-FCFS algorithms
+            "--schedule-policy",
+            "lpm",
+            # Use this to ensure prefill delayer will be run
+            "--max-total-tokens",
+            "4096",
+            "--attention-backend",
+            "ascend",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
+        ],
+    )
+
+
+class TestPrefillDelayerAccuracyEnabled(CustomTestCase, NPUGSM8KMixin):
+    """Testcase: Verify that gsm8k accuracy > 0.8370 with PrefillDelayer enabled.
 
     [Test Category] Parameter
     [Test Target] --enable-prefill-delayer
     """
 
-    def test_1_gsm8k_has_prefill_delayer(self):
-        self._run_accuracy_test(prefill_delayer=True)
+    gsm8k_backend = "evalscope"
+    gsm8k_accuracy_thres = 0.8370
 
-    def test_2_gsm8k_no_prefill_delayer(self):
-        self._run_accuracy_test(prefill_delayer=False)
+    @classmethod
+    def setUpClass(cls):
+        cls.model = MOONLIGHT_16B_A3B_MODEL_PATH
+        cls.base_url = DEFAULT_URL_FOR_TEST
+        cls.process = _launch_accuracy_server(prefill_delayer=True)
 
-    def _run_accuracy_test(self, prefill_delayer: bool):
-        model = MOONLIGHT_16B_A3B_MODEL_PATH
-        base_url = DEFAULT_URL_FOR_TEST
-        process = _launch_server(
-            prefill_delayer=prefill_delayer,
-            model=model,
-            base_url=base_url,
-            other_args=[
-                # Not really needed, only to test support non-FCFS algorithms
-                "--schedule-policy",
-                "lpm",
-                # Use this to ensure prefill delayer will be run
-                "--max-total-tokens",
-                "4096",
-                "--attention-backend",
-                "ascend",
-                "--disable-decode-cuda-graph",
-                "--disable-prefill-cuda-graph",
-            ],
-        )
-        try:
-            args = SimpleNamespace(
-                base_url=base_url,
-                model=model,
-                eval_name="gsm8k",
-                num_examples=None,
-                num_threads=1024,
-            )
-            metrics = run_eval(args)
-            print(f"=== gsm8k ({prefill_delayer=}) ===")
-            print(f"{metrics=}")
-            self.assertGreater(metrics["score"], 0.8370)
-        finally:
-            kill_process_tree(process.pid)
+    @classmethod
+    def tearDownClass(cls):
+        kill_process_tree(cls.process.pid)
+
+
+class TestPrefillDelayerAccuracyDisabled(CustomTestCase, NPUGSM8KMixin):
+    """Testcase: Verify that gsm8k accuracy > 0.8370 with PrefillDelayer disabled.
+
+    [Test Category] Parameter
+    [Test Target] --enable-prefill-delayer
+    """
+
+    gsm8k_backend = "evalscope"
+    gsm8k_accuracy_thres = 0.8370
+
+    @classmethod
+    def setUpClass(cls):
+        cls.model = MOONLIGHT_16B_A3B_MODEL_PATH
+        cls.base_url = DEFAULT_URL_FOR_TEST
+        cls.process = _launch_accuracy_server(prefill_delayer=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        kill_process_tree(cls.process.pid)
 
 
 def _launch_server(

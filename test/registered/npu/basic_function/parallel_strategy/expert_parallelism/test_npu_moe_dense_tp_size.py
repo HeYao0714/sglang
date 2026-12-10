@@ -1,13 +1,11 @@
 import unittest
-from types import SimpleNamespace
 
 from sglang.srt.utils import kill_process_tree
 from sglang.test.ascend.e2e.test_npu_performance_utils import (
     MOONLIGHT_16B_A3B_MODEL_PATH,
 )
-from sglang.test.ascend.npu_eval_accuracy_kit import _is_pr_pipeline, run_npu_pr_smoke
+from sglang.test.ascend.npu_eval_accuracy_kit import NPUGSM8KMixin
 from sglang.test.ci.ci_register import register_npu_ci
-from sglang.test.run_eval import run_eval
 from sglang.test.test_utils import (
     DEFAULT_TIMEOUT_FOR_SERVER_LAUNCH,
     DEFAULT_URL_FOR_TEST,
@@ -19,19 +17,23 @@ register_npu_ci(est_time=400, suite="base-b-test-2-npu-a3")
 register_npu_ci(est_time=400, suite="nightly-2-npu-a3", nightly=True)
 
 
-class TestAscendMoeDenseTPSize(CustomTestCase):
+class TestAscendMoeDenseTPSize(CustomTestCase, NPUGSM8KMixin):
     """Testcase: Verify that the model accuracy remains uncompromised when the parameter --moe-dense-tp-size is configured to 1.
 
     [Test Category] Parameter
     [Test Target] --moe-dense-tp-size, --eplb-algorithm
     """
 
+    gsm8k_backend = "evalscope"
+    gsm8k_accuracy_thres = 0.8370
+
     @classmethod
     def setUpClass(cls):
         cls.model = MOONLIGHT_16B_A3B_MODEL_PATH
+        cls.base_url = DEFAULT_URL_FOR_TEST
         cls.process = popen_launch_server(
             cls.model,
-            DEFAULT_URL_FOR_TEST,
+            cls.base_url,
             DEFAULT_TIMEOUT_FOR_SERVER_LAUNCH,
             other_args=[
                 "--trust-remote-code",
@@ -64,23 +66,6 @@ class TestAscendMoeDenseTPSize(CustomTestCase):
     @classmethod
     def tearDownClass(cls):
         kill_process_tree(cls.process.pid)
-
-    def test_gsm8k(self):
-        if _is_pr_pipeline:
-            run_npu_pr_smoke(DEFAULT_URL_FOR_TEST)
-            return
-        args = SimpleNamespace(
-            max_tokens=512,
-            base_url=DEFAULT_URL_FOR_TEST,
-            model=self.model,
-            eval_name="gsm8k",
-            api="completion",
-            num_examples=None,
-            num_threads=128,
-            num_shots=5,
-        )
-        metrics = run_eval(args)
-        self.assertGreater(metrics["score"], 0.8370)
 
 
 if __name__ == "__main__":
