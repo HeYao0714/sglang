@@ -52,7 +52,8 @@ class TestApiRelatedToolCallParserLlama(CustomTestCase):
             "0.8",
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--sampling-defaults",
             "openai",
             "--chat-template",
@@ -121,9 +122,9 @@ class TestApiRelatedToolCallParserLlama(CustomTestCase):
         )
 
         tool_calls = response.choices[0].message.tool_calls
-        assert (
-            isinstance(tool_calls, list) and len(tool_calls) > 0
-        ), "tool_calls should be a non-empty list"
+        assert isinstance(tool_calls, list) and len(tool_calls) > 0, (
+            "tool_calls should be a non-empty list"
+        )
 
         function_name = tool_calls[0].function.name
         assert function_name == "add", "Function name should be 'add'"
@@ -268,7 +269,8 @@ class TestApiRelatedToolCallParserQwen(CustomTestCase):
             16,
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--tool-call-parser",
             cls.tool_call_parser,
         ]
@@ -363,7 +365,8 @@ class TestApiRelatedAdminApiKey(CustomTestCase):
             "0.8",
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--admin-api-key",
             "123456",
             "--chat-template",

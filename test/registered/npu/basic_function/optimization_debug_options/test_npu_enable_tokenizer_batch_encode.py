@@ -4,7 +4,11 @@ import unittest
 from statistics import mean
 from types import SimpleNamespace
 
-from sglang.srt.utils.hf_transformers_utils import get_tokenizer
+try:
+    from sglang.srt.hf_transformers import get_tokenizer
+except ImportError:
+    from sglang.srt.utils.hf_transformers_utils import get_tokenizer
+
 from sglang.test.ascend.test_ascend_utils import QWEN3_0_6B_WEIGHTS_PATH, is_npu_a5
 from sglang.test.ci.ci_register import register_npu_ci
 from sglang.test.run_eval import run_eval
@@ -47,10 +51,19 @@ class TestTokenizerBatchEncode(CustomTestCase):
     def _launch_server(self, enable_tokenizer_batch_encode):
         # a3-2 CI runners expose only 2 visible devices, so cap dp at 2
         other_args = [
-            "--attention-backend", "ascend", "--dp", "2",
-            "--disable-radix-cache", "--disable-cuda-graph",
-            "--max-prefill-tokens", "131072", "--chunked-prefill-size", "131072",
-            "--mem-fraction-static", "0.9",
+            "--attention-backend",
+            "ascend",
+            "--dp",
+            "2",
+            "--disable-radix-cache",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
+            "--max-prefill-tokens",
+            "131072",
+            "--chunked-prefill-size",
+            "131072",
+            "--mem-fraction-static",
+            "0.9",
         ]
         if enable_tokenizer_batch_encode:
             other_args.append("--enable-tokenizer-batch-encode")

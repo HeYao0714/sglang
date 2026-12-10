@@ -15,12 +15,16 @@ from typing import Optional
 import openai
 import requests
 
-from sglang.srt.sampling.custom_logit_processor import CustomLogitProcessor
 from sglang.srt.utils import kill_process_tree
-from sglang.srt.utils.hf_transformers_utils import get_tokenizer
+
+try:
+    from sglang.srt.hf_transformers import get_tokenizer
+except ImportError:
+    from sglang.srt.utils.hf_transformers_utils import get_tokenizer
 from sglang.test.ascend.test_ascend_utils import (
     BGE_RERANKER_V2_M3_WEIGHTS_PATH,
     LLAMA_3_2_1B_INSTRUCT_WEIGHTS_PATH,
+    DeterministicLogitProcessor,
 )
 from sglang.test.ci.ci_register import register_npu_ci
 from sglang.test.runners import TEST_RERANK_QUERY_DOCS
@@ -51,7 +55,8 @@ class TestOpenAIServer(CustomTestCase):
             other_args=[
                 "--attention-backend",
                 "ascend",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
             ],
         )
         cls.base_url += "/v1"
@@ -106,9 +111,9 @@ class TestOpenAIServer(CustomTestCase):
 
         if logprobs:
             assert response.choices[0].logprobs
-            assert isinstance(
-                response.choices[0].logprobs.tokens[0], str
-            ), f"{response=}"
+            assert isinstance(response.choices[0].logprobs.tokens[0], str), (
+                f"{response=}"
+            )
             assert isinstance(response.choices[0].logprobs.top_logprobs[1], dict)
             ret_num_top_logprobs = len(response.choices[0].logprobs.top_logprobs[1])
 
@@ -121,9 +126,9 @@ class TestOpenAIServer(CustomTestCase):
 
         assert response.id
         assert response.created
-        assert (
-            response.usage.prompt_tokens == num_prompt_tokens
-        ), f"{response.usage.prompt_tokens} vs {num_prompt_tokens}"
+        assert response.usage.prompt_tokens == num_prompt_tokens, (
+            f"{response.usage.prompt_tokens} vs {num_prompt_tokens}"
+        )
         assert response.usage.completion_tokens > 0
         assert response.usage.total_tokens > 0
 
@@ -177,9 +182,9 @@ class TestOpenAIServer(CustomTestCase):
 
             if logprobs:
                 assert response.choices[0].logprobs, f"no logprobs in response"
-                assert isinstance(
-                    response.choices[0].logprobs.tokens[0], str
-                ), f"{response.choices[0].logprobs.tokens[0]} is not a string"
+                assert isinstance(response.choices[0].logprobs.tokens[0], str), (
+                    f"{response.choices[0].logprobs.tokens[0]} is not a string"
+                )
                 if not (is_first and echo):
                     assert isinstance(
                         response.choices[0].logprobs.top_logprobs[0], dict
@@ -192,17 +197,17 @@ class TestOpenAIServer(CustomTestCase):
 
             if is_first:
                 if echo:
-                    assert response.choices[0].text.startswith(
-                        prompt
-                    ), f"{response.choices[0].text} and all args {echo} {logprobs} {token_input} {is_first}"
+                    assert response.choices[0].text.startswith(prompt), (
+                        f"{response.choices[0].text} and all args {echo} {logprobs} {token_input} {is_first}"
+                    )
                 is_firsts[index] = False
             assert response.id, f"no id in response"
             assert response.created, f"no created in response"
 
         for index in [i for i in range(parallel_sample_num * num_choices)]:
-            assert not is_firsts.get(
-                index, True
-            ), f"index {index} is not found in the response"
+            assert not is_firsts.get(index, True), (
+                f"index {index} is not found in the response"
+            )
 
     def run_chat_completion(self, logprobs, parallel_sample_num):
         client = openai.Client(api_key=self.api_key, base_url=self.base_url)
@@ -229,9 +234,9 @@ class TestOpenAIServer(CustomTestCase):
             ret_num_top_logprobs = len(
                 response.choices[0].logprobs.content[0].top_logprobs
             )
-            assert (
-                ret_num_top_logprobs == logprobs
-            ), f"{ret_num_top_logprobs} vs {logprobs}"
+            assert ret_num_top_logprobs == logprobs, (
+                f"{ret_num_top_logprobs} vs {logprobs}"
+            )
 
         assert len(response.choices) == parallel_sample_num
         assert response.choices[0].message.role == "assistant"
@@ -278,9 +283,9 @@ class TestOpenAIServer(CustomTestCase):
             data = response.choices[0].delta
 
             if is_firsts.get(index, True):
-                assert (
-                    data.role == "assistant"
-                ), f"data.role was not 'assistant' for first chunk"
+                assert data.role == "assistant", (
+                    f"data.role was not 'assistant' for first chunk"
+                )
                 is_firsts[index] = False
                 continue
 
@@ -295,9 +300,9 @@ class TestOpenAIServer(CustomTestCase):
                 ret_num_top_logprobs = len(
                     response.choices[0].logprobs.content[0].top_logprobs
                 )
-                assert (
-                    ret_num_top_logprobs == logprobs
-                ), f"{ret_num_top_logprobs} vs {logprobs}"
+                assert ret_num_top_logprobs == logprobs, (
+                    f"{ret_num_top_logprobs} vs {logprobs}"
+                )
 
             assert (
                 isinstance(data.content, str)
@@ -309,18 +314,18 @@ class TestOpenAIServer(CustomTestCase):
             assert response.created
 
         for index in [i for i in range(parallel_sample_num)]:
-            assert not is_firsts.get(
-                index, True
-            ), f"index {index} is not found in the response"
+            assert not is_firsts.get(index, True), (
+                f"index {index} is not found in the response"
+            )
 
         # Verify that each choice gets exactly one finish_reason chunk
         for index in range(parallel_sample_num):
-            assert (
-                index in finish_reason_counts
-            ), f"No finish_reason found for index {index}"
-            assert (
-                finish_reason_counts[index] == 1
-            ), f"Expected 1 finish_reason chunk for index {index}, got {finish_reason_counts[index]}"
+            assert index in finish_reason_counts, (
+                f"No finish_reason found for index {index}"
+            )
+            assert finish_reason_counts[index] == 1, (
+                f"Expected 1 finish_reason chunk for index {index}, got {finish_reason_counts[index]}"
+            )
 
     def test_completion(self):
         for echo in [False, True]:
@@ -472,7 +477,8 @@ class TestOpenAIServerv1Responses(CustomTestCase):
             other_args=[
                 "--attention-backend",
                 "ascend",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
             ],
         )
         cls.base_url += "/v1"
@@ -826,7 +832,8 @@ class TestOpenAIV1Rerank(CustomTestCase):
             "-1",
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
         ]
         cls.process = popen_launch_server(
             cls.model,
@@ -895,7 +902,8 @@ class TestOpenAIServerCustomLogitProcessor(CustomTestCase):
             other_args=[
                 "--attention-backend",
                 "ascend",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
                 "--enable-custom-logit-processor",
             ],
         )
@@ -912,22 +920,6 @@ class TestOpenAIServerCustomLogitProcessor(CustomTestCase):
 
         If target_token_id is None, the custom logit processor won't be passed in.
         """
-
-        class DeterministicLogitProcessor(CustomLogitProcessor):
-            """A dummy logit processor that changes the logits to always sample the given token id."""
-
-            CUSTOM_PARAM_KEY = "token_id"
-
-            def __call__(self, logits, custom_param_list):
-                assert logits.shape[0] == len(custom_param_list)
-
-                for i, param_dict in enumerate(custom_param_list):
-                    # Mask all other tokens
-                    logits[i, :] = -float("inf")
-                    # Assign highest probability to the specified token
-                    logits[i, param_dict[self.CUSTOM_PARAM_KEY]] = 0.0
-
-                return logits
 
         extra_body = {}
 
@@ -989,7 +981,8 @@ class TestOpenAIV1Score(CustomTestCase):
             other_args=[
                 "--attention-backend",
                 "ascend",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
             ],
         )
         cls.base_url += "/v1/score"

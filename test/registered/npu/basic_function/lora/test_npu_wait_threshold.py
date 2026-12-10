@@ -46,7 +46,8 @@ class TestLoraDrainWaitThreshold(CustomTestCase):
             "all",
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--mem-fraction-static",
             "0.3",
             "--log-level",
@@ -111,9 +112,7 @@ class TestLoraDrainWaitThreshold(CustomTestCase):
         self.assertEqual(response3.status_code, 200)
         self.err_log_file.seek(0)
         content = self.err_log_file.read()
-        self.assertIn("draining", content)
-        self.err_log_file.seek(0)
-        self.assertIn("finished draining", content)
+        self.assertIn("stopped draining", content)
 
 
 class TestUnLoraDrainWaitThreshold(CustomTestCase):
@@ -139,7 +138,8 @@ class TestUnLoraDrainWaitThreshold(CustomTestCase):
             "all",
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--mem-fraction-static",
             "0.3",
             "--log-level",

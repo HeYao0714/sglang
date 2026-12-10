@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from types import SimpleNamespace
 
-from sglang.bench_serving import get_tokenizer
+from sglang.benchmark.serving import get_tokenizer
 from sglang.test.ascend.test_ascend_utils import QWEN3_30B_A3B_WEIGHTS_PATH
 from sglang.test.ci.ci_register import register_npu_ci
 from sglang.test.run_eval import run_eval
@@ -32,7 +32,8 @@ def _start_prefill_with_capture(cls):
         "--dtype",
         "bfloat16",
         "--disable-radix-cache",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--optimistic-prefill-attempts",
         "3",
         "--log-requests-level",
@@ -137,7 +138,8 @@ class TestDisaggregationDecodeWithHiCache(DisaggregationHiCacheBase):
             "--dtype",
             "bfloat16",
             "--disable-radix-cache",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--base-gpu-id",
             "2",
         ]

@@ -3,7 +3,6 @@ import unittest
 from types import SimpleNamespace
 
 from sglang.srt.utils import kill_process_tree
-from sglang.test.ascend.npu_eval_accuracy_kit import run_npu_pr_smoke
 from sglang.test.ascend.test_ascend_utils import (
     FR_SPEC_TOKEN_MAP_PATH,
     LLAMA_3_8B_EAGLE_WEIGHTS_PATH,
@@ -58,7 +57,8 @@ class TestNpuSpeculativeTokenMap(CustomTestCase):
             "4",
             "--mem-fraction-static",
             "0.7",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--dtype",
             "bfloat16",
         ]
@@ -118,7 +118,8 @@ class TestNpuSpeculativeTokenMap(CustomTestCase):
             "1",
             "--mem-fraction-static",
             "0.7",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--dtype",
             "float16",
         ]

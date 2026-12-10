@@ -50,7 +50,8 @@ class TestSkipTokenizerInit(CustomTestCase):
                     "--incremental-streaming-output",
                     "--attention-backend",
                     "ascend",
-                    "--disable-cuda-graph",
+                    "--disable-decode-cuda-graph",
+                    "--disable-prefill-cuda-graph",
                 ]
             ),
         )
@@ -106,7 +107,7 @@ class TestSkipTokenizerInit(CustomTestCase):
                     self.assertEqual(
                         len(item["meta_info"]["input_token_logprobs"]),
                         num_input_logprobs,
-                        f'{len(item["meta_info"]["input_token_logprobs"])} mismatch with {len(input_ids)}',
+                        f"{len(item['meta_info']['input_token_logprobs'])} mismatch with {len(input_ids)}",
                     )
                     self.assertEqual(
                         len(item["meta_info"]["output_token_logprobs"]),
@@ -245,7 +246,8 @@ class TestSkipTokenizerInitVLM(TestSkipTokenizerInit):
                 "--skip-tokenizer-init",
                 "--attention-backend",
                 "ascend",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
             ],
         )
         cls.eos_token_id = [cls.tokenizer.eos_token_id]

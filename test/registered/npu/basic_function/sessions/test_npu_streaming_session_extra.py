@@ -8,8 +8,9 @@ Adapted for Ascend NPU backend:
     is incompatible with NPU aclnnRmsNorm: the draft's RMSNorm weight is
     float16 while the main model hidden state is bfloat16, a combination
     not in the supported list).
-  - Adds `--attention-backend ascend`, `--disable-cuda-graph`,
-    `--cuda-graph-backend-decode disabled` to all server launches.
+  - Adds `--attention-backend ascend`, `--disable-decode-cuda-graph`,
+    `--disable-prefill-cuda-graph`, `--cuda-graph-backend-decode disabled`
+    to all server launches.
   - Sets `PYTORCH_NPU_ALLOC_CONF=expandable_segments:True` and a longer
     `HCCL_EXEC_TIMEOUT` for stability under multi-turn streaming workloads.
   - Adapts `--page-size` to NPU-friendly values (128/4 instead of 256),
@@ -30,7 +31,12 @@ import os
 import unittest
 
 from sglang.srt.environ import envs
-from sglang.srt.utils.hf_transformers_utils import get_tokenizer
+
+try:
+    from sglang.srt.hf_transformers import get_tokenizer
+except ImportError:
+    from sglang.srt.utils.hf_transformers_utils import get_tokenizer
+
 from sglang.test.ascend.npu_streaming_session_kit import StreamingSessionKitMixin
 from sglang.test.ascend.test_ascend_utils import (
     QWEN3_8B_EAGLE3_WEIGHTS_PATH,
@@ -89,7 +95,8 @@ _NPU_COMMON_ARGS = [
     "--trust-remote-code",
     "--attention-backend",
     "ascend",
-    "--disable-cuda-graph",
+    "--disable-decode-cuda-graph",
+    "--disable-prefill-cuda-graph",
     "--cuda-graph-backend-decode",
     "disabled",
     "--enable-streaming-session",
@@ -184,9 +191,7 @@ class TestNPUStreamingSessionEagle(
 class TestNPUStreamingSessionEagleV2(
     NPUStreamingSessionExtraServerBase, StreamingSessionKitMixin
 ):
-    """EAGLE3 spec v2 (overlap on).
-
-    """
+    """EAGLE3 spec v2 (overlap on)."""
 
     model = QWEN3_8B_WEIGHTS_PATH
     extra_args = [

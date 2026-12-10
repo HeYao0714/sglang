@@ -11,7 +11,7 @@ from sglang.test.ascend.test_ascend_utils import (
     LLAMA_3_1_8B_INSTRUCT_WEIGHTS_PATH,
 )
 from sglang.test.ci.ci_register import register_npu_ci
-from sglang.test.run_eval import run_eval
+from sglang.test.sgl_eval_utils import run_sgl_eval
 from sglang.test.test_utils import (
     DEFAULT_TIMEOUT_FOR_SERVER_LAUNCH,
     DEFAULT_URL_FOR_TEST,
@@ -44,7 +44,8 @@ class TestRetractDecode(CustomTestCase):
             "128",
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--mem-fraction-static",
             "0.8",
         ] + cls.other_args
@@ -69,7 +70,7 @@ class TestRetractDecode(CustomTestCase):
             num_threads=32,
         )
 
-        metrics = run_eval(args)
+        metrics = run_sgl_eval(args)
         self.assertGreaterEqual(metrics["score"], 0.65)
         time.sleep(1)  # wait for mem check
 
@@ -130,7 +131,8 @@ class TestRetractDecodeLongOutput(CustomTestCase):
             "128",
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--mem-fraction-static",
             "0.8",
         ] + cls.other_args

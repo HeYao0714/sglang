@@ -30,11 +30,11 @@ QWEN3_5_397B_W4A8_1P_HIGH_ENVS = {
     "HCCL_SOCKET_IFNAME": "lo",
     "GLOO_SOCKET_IFNAME": "lo",
     "SGLANG_ENABLE_OVERLAP_PLAN_STREAM": "1",
-    #"SGLANG_ZBAL_LOCAL_MEM_SIZE": "59648",
-    #"SGLANG_ENABLE_TP_MEMORY_INBALANCE_CHECK": "0",
-    #"SGLANG_ZBAL_BOOTSTRAP_URL": "tcp://127.0.0.1:24669",
-    #"ZBAL_NPU_ALLOC_CONF": "use_vmm_for_static_memory:True",
-    #"ZBAL_ENABLE_GRAPH": "1",
+    # "SGLANG_ZBAL_LOCAL_MEM_SIZE": "59648",
+    # "SGLANG_ENABLE_TP_MEMORY_INBALANCE_CHECK": "0",
+    # "SGLANG_ZBAL_BOOTSTRAP_URL": "tcp://127.0.0.1:24669",
+    # "ZBAL_NPU_ALLOC_CONF": "use_vmm_for_static_memory:True",
+    # "ZBAL_ENABLE_GRAPH": "1",
 }
 
 QWEN3_5_397B_W4A8_1P_HIGH_OTHER_ARGS = [
@@ -87,9 +87,8 @@ QWEN3_5_397B_W4A8_1P_HIGH_OTHER_ARGS = [
     "bfloat16",
     "--mamba-ssm-dtype",
     "bfloat16",
-    "--dp-size",
+    "--attn-dp-size",
     8,
-    "--enable-dp-attention",
     "--enable-dp-lm-head",
     "--speculative-algorithm",
     "NEXTN",

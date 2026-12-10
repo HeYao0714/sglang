@@ -6,7 +6,7 @@ from sglang.srt.utils import kill_process_tree
 from sglang.test.ascend.test_ascend_utils import QWEN3_235B_A22B_W8A8_WEIGHTS_PATH
 from sglang.test.ci.ci_register import register_npu_ci
 from sglang.test.few_shot_gsm8k import run_eval as run_gsm8k
-from sglang.test.run_eval import run_eval
+from sglang.test.sgl_eval_utils import run_sgl_eval
 from sglang.test.test_utils import (
     DEFAULT_TIMEOUT_FOR_SERVER_LAUNCH,
     DEFAULT_URL_FOR_TEST,
@@ -43,10 +43,10 @@ class TestDeepEpLowLatencyQwen3235B(CustomTestCase):
                 "deepep",
                 "--deepep-mode",
                 "low_latency",
-                "--disable-cuda-graph",
-                "--dp-size",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
+                "--attn-dp-size",
                 2,
-                "--enable-dp-attention",
                 "--chunked-prefill-size",
                 1024,
                 "--quantization",
@@ -76,7 +76,7 @@ class TestDeepEpLowLatencyQwen3235B(CustomTestCase):
             num_threads=32,
         )
 
-        metrics = run_eval(args)
+        metrics = run_sgl_eval(args)
         self.assertGreaterEqual(metrics["score"], 0.5)
 
     def test_gsm8k(self):

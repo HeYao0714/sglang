@@ -1,3 +1,4 @@
+import os
 import unittest
 
 import requests
@@ -34,18 +35,25 @@ class TestNPUHierarchicalCache(CustomTestCase):
         other_args = [
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--mem-fraction-static",
             0.8,
             "--tp-size",
             1,
             "--enable-hierarchical-cache",
+            "--hicache-size",
+            1,
         ]
         cls.process = popen_launch_server(
             cls.model,
             cls.base_url,
             timeout=DEFAULT_TIMEOUT_FOR_SERVER_LAUNCH,
             other_args=other_args,
+            env={
+                **os.environ,
+                "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True",
+            },
         )
         cls.base_url += "/v1"
 

@@ -31,7 +31,8 @@ class TestMaxLoadedLorasError(CustomTestCase):
             3,
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--mem-fraction-static",
             0.8,
             "--max-loras-per-batch",
@@ -42,11 +43,14 @@ class TestMaxLoadedLorasError(CustomTestCase):
             f"lora_3={LLAMA_3_2_1B_INSTRUCT_TOOL_CALLING_LORA_WEIGHTS_PATH}",
             f"lora_4={LLAMA_3_2_1B_INSTRUCT_TOOL_CALLING_LORA_WEIGHTS_PATH}",
         ]
-        with tempfile.NamedTemporaryFile(
-            mode="w+", delete=True, suffix="out.log"
-        ) as out_log_file, tempfile.NamedTemporaryFile(
-            mode="w+", delete=True, suffix="out.log"
-        ) as err_log_file:
+        with (
+            tempfile.NamedTemporaryFile(
+                mode="w+", delete=True, suffix="out.log"
+            ) as out_log_file,
+            tempfile.NamedTemporaryFile(
+                mode="w+", delete=True, suffix="out.log"
+            ) as err_log_file,
+        ):
             try:
                 popen_launch_server(
                     LLAMA_3_2_1B_INSTRUCT_WEIGHTS_PATH,

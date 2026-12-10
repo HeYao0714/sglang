@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 import psutil
 import requests
 
-from sglang.bench_serving import run_benchmark
+from sglang.benchmark.serving import run_benchmark
 from sglang.srt.utils import kill_process_tree
 from sglang.srt.utils.network import wait_port_available
 from sglang.test.ascend.test_ascend_utils import (
@@ -77,7 +77,8 @@ class TestPreWarmNccl(CustomTestCase):
             "2",
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--mem-fraction-static",
             "0.8",
             "--skip-server-warmup",
