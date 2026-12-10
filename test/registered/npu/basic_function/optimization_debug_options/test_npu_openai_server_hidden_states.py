@@ -5,7 +5,11 @@ from abc import ABC
 import openai
 
 from sglang.srt.utils import kill_process_tree
-from sglang.srt.utils.hf_transformers_utils import get_tokenizer
+
+try:
+    from sglang.srt.hf_transformers import get_tokenizer
+except ImportError:
+    from sglang.srt.utils.hf_transformers_utils import get_tokenizer
 from sglang.test.ascend.test_ascend_utils import (
     EAGLE3_LLAMA3_1_INSTRUCT_8B_WEIGHTS_PATH,
     LLAMA_3_1_8B_INSTRUCT_WEIGHTS_PATH,
@@ -27,7 +31,6 @@ ENV = os.environ.copy()
 
 
 class BaseTestOpenAIServerWithHiddenStates(ABC):
-
     @classmethod
     def setUpClass(cls):
         cls.return_hidden_states = [False, True]
@@ -57,18 +60,14 @@ class BaseTestOpenAIServerWithHiddenStates(ABC):
 
     def test_chat_completion(self):
         for return_hidden_states in self.return_hidden_states:
-            for (
-                parallel_sample_num
-            ) in (
+            for parallel_sample_num in (
                 self.parallel_sample_nums
             ):  # parallel sample num 2 breaks in the adapter with a 400 for EAGLE
                 self.run_chat_completion(parallel_sample_num, return_hidden_states)
 
     def test_chat_completion_stream(self):
         for return_hidden_states in self.return_hidden_states:
-            for (
-                parallel_sample_num
-            ) in (
+            for parallel_sample_num in (
                 self.parallel_sample_nums
             ):  # parallel sample num > 1 breaks in the adapter with a 400 for EAGLE
                 self.run_chat_completion_stream(
@@ -143,13 +142,13 @@ class BaseTestOpenAIServerWithHiddenStates(ABC):
                     hidden_states_list.append(choice.hidden_states)
 
         if return_hidden_states:
-            assert (
-                len(hidden_states_list) == parallel_sample_num * num_choices
-            ), f"Expected {parallel_sample_num * num_choices} hidden states, got {len(hidden_states_list)}"
+            assert len(hidden_states_list) == parallel_sample_num * num_choices, (
+                f"Expected {parallel_sample_num * num_choices} hidden states, got {len(hidden_states_list)}"
+            )
         else:
-            assert (
-                hidden_states_list == []
-            ), "hidden_states were returned and should not have been"
+            assert hidden_states_list == [], (
+                "hidden_states were returned and should not have been"
+            )
 
     def run_chat_completion(self, parallel_sample_num, return_hidden_states):
         client = openai.Client(api_key=self.api_key, base_url=self.base_url)
@@ -199,13 +198,13 @@ class BaseTestOpenAIServerWithHiddenStates(ABC):
                     hidden_states_list.append(choice.delta.hidden_states)
 
         if return_hidden_states:
-            assert (
-                len(hidden_states_list) == parallel_sample_num
-            ), f"Expected {parallel_sample_num} hidden states, got {len(hidden_states_list)}"
+            assert len(hidden_states_list) == parallel_sample_num, (
+                f"Expected {parallel_sample_num} hidden states, got {len(hidden_states_list)}"
+            )
         else:
-            assert (
-                hidden_states_list == []
-            ), "hidden_states were returned and should not have been"
+            assert hidden_states_list == [], (
+                "hidden_states were returned and should not have been"
+            )
 
 
 class TestOpenAIServerWithHiddenStatesEnabled(
@@ -251,7 +250,8 @@ class TestOpenAIServerWithHiddenStatesEnabledAndCUDAGraphDisabled(
     """Testcase: In non-graphical scenarios, configuring "--enable-return-hidden-states" will return the hidden state.
 
     [Test Category] Parameter
-    [Test Target] --disable-cuda-graph; --enable-return-hidden-states
+    [Test Target] --disable-decode-cuda-graph; --disable-prefill-cuda-graph;
+    --enable-return-hidden-states
     """
 
     @classmethod
@@ -268,7 +268,8 @@ class TestOpenAIServerWithHiddenStatesEnabledAndCUDAGraphDisabled(
                 "--enable-return-hidden-states",
                 "--attention-backend",
                 "ascend",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
             ],
             env=ENV,
         )
@@ -325,7 +326,8 @@ class TestOpenAIServerWithEAGLE3AndHiddenStatesEnabled(
                 "--enable-return-hidden-states",
                 "--attention-backend",
                 "ascend",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
             ],
             env=ENV,
         )

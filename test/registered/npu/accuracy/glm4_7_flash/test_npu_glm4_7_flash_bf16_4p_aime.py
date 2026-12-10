@@ -6,11 +6,11 @@ from sglang.test.ascend.e2e.test_npu_accuracy_utils import (
 from sglang.test.ascend.e2e.test_npu_performance_utils import GLM_4_7_FLASH_MODEL_PATH
 from sglang.test.ci.ci_register import register_npu_ci
 
-register_npu_ci(est_time=3600, suite="full-acc-4-npu-a3", nightly=True)
+register_npu_ci(est_time=12600, suite="full-acc-4-npu-a3", nightly=True)
 
 ENVS = {
     "SGLANG_SET_CPU_AFFINITY": "1",
-    "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True,pin_memory_expandable_segments:True",
+    "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True",
     "HCCL_BUFFSIZE": "1000",
     "SGLANG_DEEPEP_NUM_MAX_DISPATCH_TOKENS_PER_RANK": "32",
     "SGLANG_ENABLE_OVERLAP_PLAN_STREAM": "1",
@@ -55,7 +55,6 @@ OTHER_ARGS = [
 
 
 class TestNPUGLM4_7_FLASH_AIME2025(TestNpuAccuracyTestCaseBase):
-
     model = GLM_4_7_FLASH_MODEL_PATH
     envs = ENVS
     other_args = OTHER_ARGS

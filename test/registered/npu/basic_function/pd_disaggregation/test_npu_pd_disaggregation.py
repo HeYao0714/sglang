@@ -9,7 +9,7 @@ from typing import Dict
 
 import requests
 
-from sglang.bench_serving import get_tokenizer
+from sglang.benchmark.serving import get_tokenizer
 from sglang.test.ascend.test_ascend_utils import QWEN3_32B_WEIGHTS_PATH, is_npu_a5
 from sglang.test.ci.ci_register import register_npu_ci
 from sglang.test.server_fixtures.disaggregation_fixture import (
@@ -21,8 +21,8 @@ from sglang.test.test_utils import (
     popen_with_error_check,
 )
 
-register_npu_ci(est_time=400, suite="base-b-test-16-npu-a3")
-register_npu_ci(est_time=400, suite="nightly-16-npu-a3", nightly=True)
+register_npu_ci(est_time=400, suite="base-b-test-4-npu-a3")
+register_npu_ci(est_time=400, suite="nightly-4-npu-a3", nightly=True)
 
 
 class DisaggregationHiCacheBase(PDDisaggregationServerBase):
@@ -73,6 +73,8 @@ class DisaggregationHiCacheBase(PDDisaggregationServerBase):
             "--tp-size",
             "2",
             "--enable-hierarchical-cache",
+            "--hicache-size",
+            2,
             "--hicache-io-backend",
             "kernel_ascend",
             "--hicache-mem-layout",
@@ -83,12 +85,14 @@ class DisaggregationHiCacheBase(PDDisaggregationServerBase):
             "wait_complete",
             "--mem-fraction-static",
             "0.9",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
         ]
         env = {
             **os.environ,
             "SGLANG_HICACHE_FILE_BACKEND_STORAGE_DIR": cls.temp_dir,
             "ASCEND_MF_STORE_URL": "tcp://127.0.0.1:24667",
+            "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True",
         }
         cls.process_prefill = popen_launch_pd_server(
             cls.model,
@@ -187,6 +191,8 @@ class TestDisaggregationDecodeWithHiCache(DisaggregationHiCacheBase):
             "--base-gpu-id",
             cls.base_gpu_id,
             "--disaggregation-decode-enable-offload-kvcache",
+            "--hicache-size",
+            2,
             "--hicache-io-backend",
             "kernel_ascend",
             "--hicache-mem-layout",
@@ -205,6 +211,7 @@ class TestDisaggregationDecodeWithHiCache(DisaggregationHiCacheBase):
             **os.environ,
             "SGLANG_HICACHE_FILE_BACKEND_STORAGE_DIR": cls.temp_dir,
             "ASCEND_MF_STORE_URL": "tcp://127.0.0.1:24667",
+            "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True",
         }
         cls.process_decode = popen_launch_pd_server(
             cls.model,

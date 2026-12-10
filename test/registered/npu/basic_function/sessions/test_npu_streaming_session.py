@@ -15,7 +15,12 @@ import os
 import unittest
 
 from sglang.srt.environ import envs
-from sglang.srt.utils.hf_transformers_utils import get_tokenizer
+
+try:
+    from sglang.srt.hf_transformers import get_tokenizer
+except ImportError:
+    from sglang.srt.utils.hf_transformers_utils import get_tokenizer
+
 from sglang.test.ascend.npu_streaming_session_kit import StreamingSessionKitMixin
 from sglang.test.ascend.test_ascend_utils import (
     QWEN3_8B_EAGLE3_WEIGHTS_PATH,
@@ -67,7 +72,8 @@ class TestNPUStreamingSession(NPUStreamingSessionServerBase, StreamingSessionKit
         "--trust-remote-code",
         "--attention-backend",
         "ascend",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--cuda-graph-backend-decode",
         "disabled",
         "--enable-streaming-session",
@@ -90,7 +96,8 @@ class TestNPUStreamingSessionLargePage(TestNPUStreamingSession):
         "--trust-remote-code",
         "--attention-backend",
         "ascend",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--cuda-graph-backend-decode",
         "disabled",
         "--enable-streaming-session",
@@ -114,7 +121,8 @@ class TestNPUStreamingSessionEagle3(TestNPUStreamingSession):
         "--trust-remote-code",
         "--attention-backend",
         "ascend",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--cuda-graph-backend-decode",
         "disabled",
         "--enable-streaming-session",
@@ -145,7 +153,8 @@ class TestNPUStreamingSessionEagle3LargePage(TestNPUStreamingSession):
         "--trust-remote-code",
         "--attention-backend",
         "ascend",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--cuda-graph-backend-decode",
         "disabled",
         "--enable-streaming-session",
@@ -180,7 +189,8 @@ class TestNPUStreamingSessionRetract(TestNPUStreamingSession):
         "--trust-remote-code",
         "--attention-backend",
         "ascend",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--cuda-graph-backend-decode",
         "disabled",
         "--enable-streaming-session",
@@ -198,7 +208,8 @@ class TestNPUStreamingSessionEagle3Retract(TestNPUStreamingSession):
         "--trust-remote-code",
         "--attention-backend",
         "ascend",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--cuda-graph-backend-decode",
         "disabled",
         "--enable-streaming-session",
@@ -230,7 +241,8 @@ class TestNPUStreamingSessionEagle3RetractLargePage(TestNPUStreamingSession):
         "--trust-remote-code",
         "--attention-backend",
         "ascend",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--cuda-graph-backend-decode",
         "disabled",
         "--enable-streaming-session",

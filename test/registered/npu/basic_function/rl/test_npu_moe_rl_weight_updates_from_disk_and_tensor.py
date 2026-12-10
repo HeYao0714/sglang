@@ -26,6 +26,10 @@ import torch
 
 from sglang.srt.utils import kill_process_tree
 from sglang.test.ascend.test_ascend_utils import (
+    ADMIN_API_KEY,
+    ADMIN_AUTH_HEADERS,
+)
+from sglang.test.ascend.test_ascend_utils import (
     QWEN3_30B_A3B_INSTRUCT_2507_WEIGHTS_PATH as QWEN3_30B_A3B_INSTRUCT,
 )
 from sglang.test.ascend.test_ascend_utils import (
@@ -59,14 +63,18 @@ def _npu_server_args(tp_size=1, **extra):
         "bfloat16",
         "--mem-fraction-static",
         "0.95",
-        # "--disable-cuda-graph",
+        # "--disable-decode-cuda-graph",
+        # "--disable-prefill-cuda-graph",
         "--max-running-requests",
         "8",
         "--tp-size",
         str(tp_size),
+        # Weight-update endpoints are ADMIN_FORCE.
+        "--admin-api-key",
+        ADMIN_API_KEY,
     ]
     args.extend(
-        f"--{k.replace('_','-')}={v}" if v is not True else f"--{k.replace('_','-')}"
+        f"--{k.replace('_', '-')}={v}" if v is not True else f"--{k.replace('_', '-')}"
         for k, v in extra.items()
     )
     return args
@@ -102,9 +110,9 @@ def _get_decode_logprob_signature(base_url, *, max_new_tokens=64, temperature=0.
     resp.raise_for_status()
     ret = resp.json()
     output_token_logprobs = ret["meta_info"].get("output_token_logprobs")
-    assert (
-        output_token_logprobs is not None
-    ), "missing output_token_logprobs in response"
+    assert output_token_logprobs is not None, (
+        "missing output_token_logprobs in response"
+    )
     assert len(output_token_logprobs) > 0, "empty output_token_logprobs"
     return {
         "text": ret["text"],
@@ -116,12 +124,12 @@ def _get_decode_logprob_signature(base_url, *, max_new_tokens=64, temperature=0.
 def _assert_logprob_signature_equal(a, b, *, atol=1e-4, msg=""):
     """Assert that logprob signatures from two decodes are identical."""
     assert a["text"] == b["text"], f"{msg}text mismatch: {a['text']!r} != {b['text']!r}"
-    assert (
-        a["token_ids"] == b["token_ids"]
-    ), f"{msg}token_ids mismatch: {a['token_ids']} != {b['token_ids']}"
-    assert len(a["logprobs"]) == len(
-        b["logprobs"]
-    ), f"{msg}logprobs length mismatch: {len(a['logprobs'])} != {len(b['logprobs'])}"
+    assert a["token_ids"] == b["token_ids"], (
+        f"{msg}token_ids mismatch: {a['token_ids']} != {b['token_ids']}"
+    )
+    assert len(a["logprobs"]) == len(b["logprobs"]), (
+        f"{msg}logprobs length mismatch: {len(a['logprobs'])} != {len(b['logprobs'])}"
+    )
     for idx, (la, lb) in enumerate(zip(a["logprobs"], b["logprobs"])):
         assert abs(la - lb) <= atol, (
             f"{msg}logprob diff at idx={idx}: {la} vs {lb} "
@@ -190,7 +198,10 @@ class _BaseNPUMoEWeightUpdateTest(CustomTestCase):
     # ── HTTP helpers ────────────────────────────────────────────────
     def _post(self, endpoint, payload, timeout=300):
         resp = requests.post(
-            f"{self.base_url}{endpoint}", json=payload, timeout=timeout
+            f"{self.base_url}{endpoint}",
+            json=payload,
+            headers=ADMIN_AUTH_HEADERS,
+            timeout=timeout,
         )
         resp.raise_for_status()
         return resp.json()

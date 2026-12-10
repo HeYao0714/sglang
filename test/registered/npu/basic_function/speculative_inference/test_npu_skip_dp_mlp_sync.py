@@ -31,7 +31,12 @@ from sglang.test.test_utils import (
     write_github_step_summary,
 )
 
-register_npu_ci(est_time=600, suite="full-4-npu-a3", nightly=True)
+register_npu_ci(
+    est_time=600,
+    suite="full-4-npu-a3",
+    nightly=True,
+    disabled="The community has removed this parameter",
+)
 
 
 NPU_ENV = {
@@ -79,7 +84,8 @@ class TestNPUSkipDPMLPSyncPositive(CustomTestCase):
             "ascend",
             "--sampling-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--mem-fraction-static",
             "0.7",
             "--speculative-skip-dp-mlp-sync",
@@ -167,14 +173,14 @@ class TestNPUSkipDPMLPSyncNegative(unittest.TestCase):
             "--trust-remote-code",
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--mem-fraction-static",
             "0.7",
             "--tp-size",
             "2",
-            "--dp-size",
+            "--attn-dp-size",
             "2",
-            "--enable-dp-attention",
             "--speculative-algorithm",
             "EAGLE3",
             "--speculative-draft-model-path",

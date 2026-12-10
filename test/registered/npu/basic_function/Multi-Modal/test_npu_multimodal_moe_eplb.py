@@ -34,6 +34,7 @@ register_npu_ci(est_time=150, suite="full-2-npu-a3", nightly=True)
 
 os.environ["SGLANG_MAMBA_SSM_DTYPE"] = "bfloat16"
 
+
 class TestMultimodalEPLB(CustomTestCase):
     """Verify EPLB does not disrupt image inference.
 
@@ -60,14 +61,14 @@ class TestMultimodalEPLB(CustomTestCase):
             extra_args=[
                 "--tp-size",
                 "2",
-                "--dp-size",
+                "--attn-dp-size",
                 "2",
-                "--enable-dp-attention",
                 "--moe-a2a-backend",
                 "deepep",
                 "--deepep-mode",
                 "normal",
-                # "--disable-cuda-graph",
+                # "--disable-decode-cuda-graph",
+                # "--disable-prefill-cuda-graph",
                 "--enable-eplb",
                 "--ep-num-redundant-experts",
                 "4",

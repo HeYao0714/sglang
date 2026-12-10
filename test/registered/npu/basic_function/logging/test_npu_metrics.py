@@ -38,7 +38,7 @@ class _BaseTestNPUMetrics(TestNPULoggingBase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        if cls.metrics_args is None:
+        if not cls.metrics_args:
             cls.metrics_args = ["--enable-metrics"]
         cls.other_args.extend(cls.metrics_args)
         with (
@@ -152,9 +152,8 @@ class TestNPUMetrics2NPU(_BaseTestNPUMetrics):
         "--enable-mfu-metrics",
         "--tp",
         "2",
-        "--dp",
+        "--attn-dp-size",
         "2",
-        "--enable-dp-attention",
     ]
     # In single-card scenarios, two identical requests suffice to trigger a KV
     # cache hit (the second request reuses the cache from the first). However,

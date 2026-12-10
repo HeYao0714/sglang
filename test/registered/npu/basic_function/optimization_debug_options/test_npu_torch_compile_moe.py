@@ -15,7 +15,12 @@ from sglang.test.test_utils import (
     popen_launch_server,
 )
 
-register_npu_ci(est_time=400, suite="full-1-npu-a3", nightly=True)
+register_npu_ci(
+    est_time=400,
+    suite="full-1-npu-a3",
+    nightly=True,
+    disabled="Parameter: --enable-torch-compile is no longer supported, test case removed",
+)
 
 
 class TestTorchCompileMoe(CustomTestCase):
@@ -35,7 +40,8 @@ class TestTorchCompileMoe(CustomTestCase):
             "--torch-compile-max-bs",
             "4",
             "--enable-torch-compile",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
         ]
 
         cls.process = popen_launch_server(

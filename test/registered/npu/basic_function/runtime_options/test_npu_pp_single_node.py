@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import requests
 
-from sglang.bench_one_batch_server import BenchArgs as OneBatchBenchArgs
+from sglang.benchmark.one_batch_server import BenchArgs as OneBatchBenchArgs
 from sglang.srt.server_args import ServerArgs
 from sglang.srt.utils import kill_process_tree
 from sglang.test.ascend.test_ascend_utils import (
@@ -24,6 +24,7 @@ from sglang.test.test_utils import (
 
 # Disable the fast input-logprobs path; use the reference log-softmax path.
 os.environ["SGLANG_ENABLE_FAST_INPUT_LOGPROBS"] = "false"
+os.environ["ASCEND_USE_FIA"] = "1"
 register_npu_ci(est_time=10800, suite="full-16-npu-a3", nightly=True)
 
 
@@ -53,7 +54,8 @@ class TestPPAccuracy(unittest.TestCase):
                 "ascend",
                 "--mem-fraction-static",
                 "0.65",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
             ],
         )
 
@@ -124,8 +126,7 @@ class TestDPAttentionDP2PP2(CustomTestCase):
                 "4",
                 "--pp-size",
                 "4",
-                "--enable-dp-attention",
-                "--dp",
+                "--attn-dp-size",
                 "2",
                 "--attention-backend",
                 "ascend",
@@ -135,7 +136,8 @@ class TestDPAttentionDP2PP2(CustomTestCase):
                 "32",
                 "--context-length",
                 "16384",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
             ],
         )
 
@@ -184,7 +186,8 @@ class TestPPMixedChunk(CustomTestCase):
                 "ascend",
                 "--mem-fraction-static",
                 "0.65",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
             ],
         )
 
@@ -238,7 +241,8 @@ class TestFixedBugs(unittest.TestCase):
             "ascend",
             "--mem-fraction-static",
             "0.65",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
         ]
         run_bench_one_batch_server(
             model,

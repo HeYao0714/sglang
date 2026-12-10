@@ -18,6 +18,7 @@ register_npu_ci(
 
 os.environ["SGLANG_MAMBA_SSM_DTYPE"] = "bfloat16"
 
+
 class TestQwen3Next(GSM8KAscendMixin, TestMMLU, CustomTestCase):
     """
     Testcase:Test the Qwen3-Next-80B-A3B-Instruct-W8A8 model with DeepEP's auto mode enabled, and verify that there is
@@ -26,6 +27,9 @@ class TestQwen3Next(GSM8KAscendMixin, TestMMLU, CustomTestCase):
     [Test Category] Parameter
     [Test Target] --moe-a2a-backend deepep, --deepep-mode auto
     """
+
+    # opt-in: the TestMMLU mixin sets __test__ = False and pytest inherits it
+    __test__ = True
 
     model = QWEN3_NEXT_80B_A3B_INSTRUCT_WEIGHTS_PATH
     other_args = [

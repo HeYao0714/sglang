@@ -7,7 +7,7 @@ from sglang.test.ascend.test_ascend_utils import (
     DEEPSEEK_R1_0528_W4A8_PER_CHANNEL_WEIGHTS_PATH,
 )
 from sglang.test.ci.ci_register import register_npu_ci
-from sglang.test.run_eval import run_eval
+from sglang.test.sgl_eval_utils import run_sgl_eval
 from sglang.test.test_utils import CustomTestCase
 
 register_npu_ci(est_time=400, suite="full-16-npu-a3", nightly=True)
@@ -55,8 +55,7 @@ class TestDeepEpAutoDeepseekR1(GSM8KAscendMixin, CustomTestCase):
         "deepep",
         "--deepep-mode",
         "auto",
-        "--enable-dp-attention",
-        "--dp-size",
+        "--attn-dp-size",
         "16",
         "--enable-dp-lm-head",
         "--speculative-algorithm",
@@ -69,14 +68,15 @@ class TestDeepEpAutoDeepseekR1(GSM8KAscendMixin, CustomTestCase):
         "3",
         "--dtype",
         "bfloat16",
+        "--enable-prefill-delayer",
+        "--prefill-delayer-max-delay-passes",
+        200,
     ]
     env = {
         **os.environ,
         "SGLANG_SET_CPU_AFFINITY": "1",
         "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True",
         "STREAMS_PER_DEVICE": "32",
-        "SGLANG_SCHEDULER_DECREASE_PREFILL_IDLE": "1",
-        "SGLANG_PREFILL_DELAYER_MAX_DELAY_PASSES": "200",
         "SGLANG_DEEPEP_NUM_MAX_DISPATCH_TOKENS_PER_RANK": "88",
         "HCCL_BUFFSIZE": "1600",
         "DEEPEP_HCCL_BUFFSIZE": "1600",
@@ -99,7 +99,7 @@ class TestDeepEpAutoDeepseekR1(GSM8KAscendMixin, CustomTestCase):
         )
 
         # Execute MMLU evaluation and get metrics
-        metrics = run_eval(args)
+        metrics = run_sgl_eval(args)
         self.assertGreater(metrics["score"], 0.5)
 
 

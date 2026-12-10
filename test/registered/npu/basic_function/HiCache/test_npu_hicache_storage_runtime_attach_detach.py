@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import unittest
 
 import requests
@@ -45,14 +46,13 @@ def _common_hicache_args(port: int) -> list:
         "0.6",
         "--attention-backend",
         "ascend",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--page-size",
         "128",
         "--enable-hierarchical-cache",
-        "--hicache-ratio",
-        "1.2",
         "--hicache-size",
-        "100",
+        "1",
         "--enable-cache-report",
         "--tp-size",
         "2",
@@ -126,7 +126,7 @@ class TestHiCacheStorageRuntimeAttachDetach(CustomTestCase):
 
         # ===================== Phase A: no admin-api-key =====================
         # Without --admin-api-key, the storage-backend endpoints must be
-        # disabled (return 400) for ALL verbs.
+        # disabled (return 403) for ALL verbs.
         logging.warning("Phase A: launch server WITHOUT --admin-api-key")
         port_a = find_available_port(20000)
         base_url_a = f"http://127.0.0.1:{port_a}"
@@ -135,24 +135,28 @@ class TestHiCacheStorageRuntimeAttachDetach(CustomTestCase):
             base_url_a,
             timeout=DEFAULT_TIMEOUT_FOR_SERVER_LAUNCH,
             other_args=_common_hicache_args(port_a),
+            env={
+                **os.environ,
+                "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True",
+            },
         )
         try:
             wait_for_http_ready(base_url_a, timeout=DEFAULT_TIMEOUT_FOR_SERVER_LAUNCH)
 
             # No admin header.
-            self.assertEqual(self._get_backend(base_url_a).status_code, 400)
-            self.assertEqual(self._attach_backend(base_url_a, "file").status_code, 400)
-            self.assertEqual(self._detach_backend(base_url_a).status_code, 400)
+            self.assertEqual(self._get_backend(base_url_a).status_code, 403)
+            self.assertEqual(self._attach_backend(base_url_a, "file").status_code, 403)
+            self.assertEqual(self._detach_backend(base_url_a).status_code, 403)
 
             # Even with a Bearer header, endpoints must remain disabled
             # because the server itself was started without --admin-api-key.
             h = self._admin_headers()
-            self.assertEqual(self._get_backend(base_url_a, headers=h).status_code, 400)
+            self.assertEqual(self._get_backend(base_url_a, headers=h).status_code, 403)
             self.assertEqual(
-                self._attach_backend(base_url_a, "file", headers=h).status_code, 400
+                self._attach_backend(base_url_a, "file", headers=h).status_code, 403
             )
             self.assertEqual(
-                self._detach_backend(base_url_a, headers=h).status_code, 400
+                self._detach_backend(base_url_a, headers=h).status_code, 403
             )
         finally:
             kill_process_tree(process_a.pid)
@@ -170,6 +174,10 @@ class TestHiCacheStorageRuntimeAttachDetach(CustomTestCase):
             base_url_b,
             timeout=DEFAULT_TIMEOUT_FOR_SERVER_LAUNCH,
             other_args=other_args_b,
+            env={
+                **os.environ,
+                "PYTORCH_NPU_ALLOC_CONF": "expandable_segments:True",
+            },
         )
         try:
             wait_for_http_ready(base_url_b, timeout=DEFAULT_TIMEOUT_FOR_SERVER_LAUNCH)

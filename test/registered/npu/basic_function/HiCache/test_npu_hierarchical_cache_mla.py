@@ -5,6 +5,8 @@ from sglang.test.ascend.test_ascend_utils import (
     DEEPSEEK_R1_0528_W8A8_WEIGHTS_PATH,
     run_bench_serving,
 )
+
+os.environ["PYTORCH_NPU_ALLOC_CONF"] = "expandable_segments:True"
 from sglang.test.ci.ci_register import register_npu_ci
 from sglang.test.test_utils import CustomTestCase
 
@@ -37,7 +39,8 @@ class TestNpuHierarchicalCacheMla(CustomTestCase):
                 "--disable-radix-cache",
                 "--chunked-prefill-size",
                 "512",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
                 "--quantization",
                 "modelslim",
                 "--attention-backend",
@@ -53,14 +56,15 @@ class TestNpuHierarchicalCacheMla(CustomTestCase):
                 16,
                 "--chunked-prefill-size",
                 "512",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
                 "--quantization",
                 "modelslim",
                 "--attention-backend",
                 "ascend",
                 "--enable-hierarchical-cache",
                 "--hicache-ratio",
-                5,
+                3,
                 "--hicache-write-policy",
                 "write_back",
             ],

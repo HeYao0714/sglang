@@ -26,7 +26,6 @@ OTHER_ARGS = [
     "npu",
     "--tp-size",
     2,
-    "--enable-dp-attention",
     "--chunked-prefill-size",
     -1,
     "--max-prefill-tokens",
@@ -52,7 +51,6 @@ OTHER_ARGS = [
 
 
 class TestNPUQwen_3_5_27B_aime(TestNpuAccuracyTestCaseBase):
-
     model = QWEN3_5_27B_MODEL_PATH
     envs = ENVS
     other_args = OTHER_ARGS

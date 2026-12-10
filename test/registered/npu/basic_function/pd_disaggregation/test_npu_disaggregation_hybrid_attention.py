@@ -20,6 +20,7 @@ register_npu_ci(est_time=400, suite="full-16-npu-a3", nightly=True)
 
 os.environ["SGLANG_MAMBA_SSM_DTYPE"] = "bfloat16"
 
+
 class TestDisaggregationHybridAttentionBase(PDDisaggregationServerBase):
     """
     Base class for PD-disaggregation tests on Ascend NPU.
@@ -143,9 +144,8 @@ class TestDisaggregationHybridAttentionGDNDPDecode(
     decode_extra_args = [
         "--tp-size",
         4,
-        "--dp-size",
+        "--attn-dp-size",
         2,
-        "--enable-dp-attention",
         "--enable-dp-lm-head",
         "--base-gpu-id",
         4,

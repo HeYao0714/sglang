@@ -31,9 +31,8 @@ OTHER_ARGS = [
     "npu",
     "--tp-size",
     2,
-    "--dp-size",
+    "--attn-dp-size",
     2,
-    "--enable-dp-attention",
     "--moe-a2a-backend",
     "deepep",
     "--chunked-prefill-size",
@@ -79,6 +78,7 @@ class TestNPUQwen_3_5_35B_A3B_gpqa(TestNpuAccuracyTestCaseBase):
 
     def test_gpqa(self):
         self.run_accuracy()
+
 
 if __name__ == "__main__":
     unittest.main()

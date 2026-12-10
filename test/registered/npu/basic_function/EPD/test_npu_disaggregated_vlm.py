@@ -57,7 +57,8 @@ class TestDisaggregatedVLM(TestDisaggregationBase):
             "2",
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--trust-remote-code",
             "--mem-fraction-static",
             "0.8",
@@ -84,7 +85,8 @@ class TestDisaggregatedVLM(TestDisaggregationBase):
             "2",
             "--attention-backend",
             "ascend",
-            "--disable-cuda-graph",
+            "--disable-decode-cuda-graph",
+            "--disable-prefill-cuda-graph",
             "--trust-remote-code",
             "--mem-fraction-static",
             "0.8",
@@ -234,6 +236,8 @@ class TestDisaggregatedVLM(TestDisaggregationBase):
 
 
 class TestDisaggregatedVLM_ZMQ_Tokenizer(TestDisaggregatedVLM):
+    # The base sets __test__ = False; opt this real test class back in.
+    __test__ = True
     encoder_transfer_backend = "zmq_to_tokenizer"
 
 

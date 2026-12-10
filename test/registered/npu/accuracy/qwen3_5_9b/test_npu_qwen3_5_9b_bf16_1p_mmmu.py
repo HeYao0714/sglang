@@ -8,7 +8,7 @@ from sglang.test.ascend.e2e.test_npu_performance_utils import (
 )
 from sglang.test.ci.ci_register import register_npu_ci
 
-register_npu_ci(est_time=3600, suite="full-acc-2-npu-a3", nightly=True)
+register_npu_ci(est_time=12600, suite="full-acc-2-npu-a3", nightly=True)
 
 ENVS = {
     "SGLANG_SET_CPU_AFFINITY": "1",
@@ -30,7 +30,6 @@ OTHER_ARGS = [
     "ascend",
     "--device",
     "npu",
-    "--enable-dp-attention",
     "--chunked-prefill-size",
     4096,
     "--max-prefill-tokens",
@@ -59,7 +58,7 @@ class TestNPUQwen3_5_9B_mmmu(TestNpuAccuracyTestCaseBase):
     datasets = ["mmmu"]
     generation_config = {
         "max_tokens": 64000,
-        "temperature": 0.0,
+        # "temperature": 0.0,
     }
     eval_batch_size = 64
 

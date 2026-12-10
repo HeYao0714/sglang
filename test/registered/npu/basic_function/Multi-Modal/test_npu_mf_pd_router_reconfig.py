@@ -47,7 +47,8 @@ COMMON_ARGS = [
     MEM_FRACTION,
     "--attention-backend",
     "ascend",
-    "--disable-cuda-graph",
+    "--disable-decode-cuda-graph",
+    "--disable-prefill-cuda-graph",
 ]
 
 # 2 prefills + 2 decodes, one NPU each (TP=1)
@@ -172,6 +173,8 @@ class MFPDRouterReconfigTest(CustomTestCase):
                 "--disaggregation-bootstrap-port",
                 str(cls.bootstrap_ports[name]),
                 "--enable-hierarchical-cache",
+                "--hicache-size",
+                2,
                 "--max-total-tokens",
                 "8192",
                 "--max-running-requests",

@@ -29,6 +29,7 @@ import os
 import socket
 import time
 import unittest
+import uuid
 
 import requests
 import torch
@@ -66,6 +67,21 @@ logger = logging.getLogger(__name__)
 
 mp.set_start_method("spawn", force=True)
 
+
+def _admin_api_key():
+    return (
+        os.environ.get("SGLANG_ADMIN_API_KEY")
+        or "sglang-test-admin-" + uuid.uuid4().hex[:12]
+    )
+
+
+ADMIN_API_KEY = _admin_api_key()
+
+
+def _auth_headers():
+    return {"Authorization": f"Bearer {ADMIN_API_KEY}"}
+
+
 # ──────────────────────────────────────────────────────────────────────
 # Model & Communication Config
 # ──────────────────────────────────────────────────────────────────────
@@ -100,7 +116,9 @@ def _get_decode_logprob_signature(base_url, *, max_new_tokens=16):
         "return_logprob": True,
     }
     t0 = time.perf_counter()
-    resp = requests.post(f"{base_url}/generate", json=payload, timeout=120)
+    resp = requests.post(
+        f"{base_url}/generate", json=payload, headers=_auth_headers(), timeout=120
+    )
     resp.raise_for_status()
     elapsed = time.perf_counter() - t0
     ret = resp.json()
@@ -394,7 +412,9 @@ def _inference_process(
         str(tp_size),
     ]
     if tp_size == 1:
-        server_args.append("--disable-cuda-graph")
+        server_args.append("--disable-decode-cuda-graph")
+        server_args.append("--disable-prefill-cuda-graph")
+    server_args += ["--admin-api-key", ADMIN_API_KEY]
 
     base_url = DEFAULT_URL_FOR_TEST
 
@@ -443,11 +463,16 @@ def _inference_process(
         return names, dtypes, shapes
 
     def _do_update(label):
-        """Call /update_weights_from_distributed (wrapped in a weight-update session). """
-        resp = requests.post(f"{base_url}/begin_weight_update", json={}, timeout=60)
-        assert resp.json()[
-            "success"
-        ],f"begin_weight_update [{label}] failed: {resp.json()}"
+        """Call /update_weights_from_distributed (wrapped in a weight-update session)."""
+        resp = requests.post(
+            f"{base_url}/begin_weight_update",
+            json={},
+            headers=_auth_headers(),
+            timeout=60,
+        )
+        assert resp.status_code == 200 and resp.json().get("success"), (
+            f"begin_weight_update [{label}] failed: HTTP {resp.status_code} {resp.text}"
+        )
         t0 = time.perf_counter()
         payload = {
             "names": names,
@@ -461,16 +486,23 @@ def _inference_process(
         resp = requests.post(
             f"{base_url}/update_weights_from_distributed",
             json=payload,
+            headers=_auth_headers(),
             timeout=600,
         )
         elapsed = time.perf_counter() - t0
-        assert resp.json()[
-            "success"
-        ], f"update_weights_from_distributed [{label}] failed: {resp.json()}"
-        resp = requests.post(f"{base_url}/end_weight_update", json={}, timeout=60)
-        assert resp.json()[
-            "success"
-        ],f"end_weight_update [{label}] failed: {resp.json()}"
+        assert resp.status_code == 200 and resp.json().get("success"), (
+            f"update_weights_from_distributed [{label}] failed: "
+            f"HTTP {resp.status_code} {resp.text}"
+        )
+        resp = requests.post(
+            f"{base_url}/end_weight_update",
+            json={},
+            headers=_auth_headers(),
+            timeout=60,
+        )
+        assert resp.status_code == 200 and resp.json().get("success"), (
+            f"end_weight_update [{label}] failed: HTTP {resp.status_code} {resp.text}"
+        )
         logger.info(
             "[inference] update_weights_from_distributed [%s]: OK (%.1fs)",
             label,
@@ -504,11 +536,12 @@ def _inference_process(
                 "group_name": GROUP_NAME,
                 "backend": BACKEND,
             },
+            headers=_auth_headers(),
             timeout=60,
         )
-        assert resp.json()[
-            "success"
-        ], f"init_weights_update_group failed: {resp.json()}"
+        assert resp.status_code == 200 and resp.json().get("success"), (
+            f"init_weights_update_group failed: HTTP {resp.status_code} {resp.text}"
+        )
         logger.info("[inference] init_weights_update_group: OK")
 
         barrier.wait()
@@ -609,6 +642,7 @@ def _inference_process(
             resp = requests.post(
                 f"{base_url}/destroy_weights_update_group",
                 json={"group_name": GROUP_NAME},
+                headers=_auth_headers(),
                 timeout=30,
             )
             logger.info(
@@ -650,9 +684,9 @@ class TestNPUMoEUpdateWeightsDistributedE2E(CustomTestCase):
             alt_model_path: if set, perform instruct→base roundtrip verification
             load_format: "flattened_bucket" or None (standard broadcast path)
         """
-        assert torch.npu.device_count() >= (
-            tp_size + 1
-        ), f"At least {tp_size + 1} NPU devices required"
+        assert torch.npu.device_count() >= (tp_size + 1), (
+            f"At least {tp_size + 1} NPU devices required"
+        )
 
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.bind(("", 0))

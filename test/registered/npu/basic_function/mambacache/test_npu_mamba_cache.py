@@ -23,6 +23,7 @@ register_npu_ci(est_time=1100, suite="full-8-npu-a3", nightly=True)
 os.environ["SGLANG_MAMBA_SSM_DTYPE"] = "bfloat16"
 os.environ["SGLANG_NPU_FORWARD_NATIVE_GEMMA_RMS_NORM"] = "1"
 
+
 class TestMambaCacheWithMemoryRatio(GSM8KAscendMixin, CustomTestCase):
     """Testcase: Test MambaCache basic functions using GSM8K dataset.
     The inference accuracy of the Qwen3-Next-80B-A3B-Instruct model
@@ -45,7 +46,8 @@ class TestMambaCacheWithMemoryRatio(GSM8KAscendMixin, CustomTestCase):
         "0.5",
         "--attention-backend",
         "ascend",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--mamba-full-memory-ratio",
         "0.9",
         "--mamba-radix-cache-strategy",
@@ -73,7 +75,8 @@ class TestMambaCacheWithMambaCacheSize(TestMambaCacheWithMemoryRatio):
         "0.5",
         "--attention-backend",
         "ascend",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--mamba-radix-cache-strategy",
         "no_buffer",
         "--mamba-track-interval",
@@ -101,7 +104,8 @@ class TestMambaCacheRadix(CustomTestCase):
         "0.5",
         "--attention-backend",
         "ascend",
-        "--disable-cuda-graph",
+        "--disable-decode-cuda-graph",
+        "--disable-prefill-cuda-graph",
         "--tp-size",
         "8",
         "--mamba-ssm-dtype",

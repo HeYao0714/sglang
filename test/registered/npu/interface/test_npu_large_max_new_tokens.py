@@ -6,7 +6,11 @@ from concurrent.futures import ThreadPoolExecutor
 import openai
 
 from sglang.srt.utils import kill_process_tree
-from sglang.srt.utils.hf_transformers_utils import get_tokenizer
+
+try:
+    from sglang.srt.hf_transformers import get_tokenizer
+except ImportError:
+    from sglang.srt.utils.hf_transformers_utils import get_tokenizer
 from sglang.test.ascend.test_ascend_utils import QWEN3_8B_WEIGHTS_PATH
 from sglang.test.ci.ci_register import register_npu_ci
 from sglang.test.test_utils import (
@@ -51,7 +55,8 @@ class TestLargeMaxNewTokens(CustomTestCase):
                 "2",
                 "--attention-backend",
                 "ascend",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
             ],
             env={"SGLANG_CLIP_MAX_NEW_TOKENS_ESTIMATION": "256", **os.environ},
             return_stdout_stderr=(cls.stdout, cls.stderr),
@@ -122,9 +127,9 @@ class TestLargeMaxNewTokens(CustomTestCase):
                                 break
                     pt += 1
 
-        assert (
-            all_requests_running
-        ), f"At least {min_concurrent} requests should be running concurrently, but max was {max_running_reqs}"
+        assert all_requests_running, (
+            f"At least {min_concurrent} requests should be running concurrently, but max was {max_running_reqs}"
+        )
 
 
 if __name__ == "__main__":

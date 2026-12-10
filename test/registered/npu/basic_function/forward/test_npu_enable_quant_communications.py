@@ -20,6 +20,7 @@ os.environ["SGLANG_MAMBA_SSM_DTYPE"] = "bfloat16"
 os.environ["SGLANG_NPU_FORWARD_NATIVE_GEMMA_RMS_NORM"] = "1"
 
 
+
 class TestEnableQuantCommunications(CustomTestCase):
     """Testcase: Verify set --enable-quant-communications the inference accuracy of the model on the
     GSM8K dataset is no less than 0.74.
@@ -48,7 +49,8 @@ class TestEnableQuantCommunications(CustomTestCase):
                 "0.8",
                 "--attention-backend",
                 "ascend",
-                "--disable-cuda-graph",
+                "--disable-decode-cuda-graph",
+                "--disable-prefill-cuda-graph",
                 "--enable-quant-communications",
                 "--log-level",
                 "info",
