@@ -47,11 +47,11 @@ class TestEnableTorchCompileDebugMode(CustomTestCase):
         "--disable-decode-cuda-graph",
         "--disable-prefill-cuda-graph",
         "--disable-radix-cache",
-        "--cuda-graph-backend-prefill=tc_piecewise",
+        "--cuda-graph-backend-prefill=breakable",
     ]
     enable_args = [
         "--enable-torch-compile-debug-mode",
-        "--cuda-graph-backend-prefill=tc_piecewise",
+        "--cuda-graph-backend-prefill=breakable",
         "--cuda-graph-max-bs-prefill",
         "64",
     ]
