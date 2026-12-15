@@ -12,7 +12,7 @@ NPU adaptations:
 """
 
 import os
-os.environ["ASCEND_USE_FIA"] = "0"
+os.environ["ASCEND_USE_FIA"] = "1"
 
 import unittest
 
@@ -119,19 +119,19 @@ class TestStreamingSessionSWAAbortLeakRepro(
     """
 
     model = SWA_MODEL
-    # NPU adaptation: page-size 256 -> 16 (not 128). Ascend floors inherited
-    # session KV to the page boundary. The fixture's per-turn inputs are small
-    # (~24 tokens); with page 128 the session context at the first recovery
-    # (~56 tokens) spans 0 pages, so cached_tokens floors to 0 and the
-    # fixture's `cached_tokens > 0` assertion fails spuriously. Page 16 keeps
-    # every round's inherited prefix >= 1 page (56 -> 48, 112 -> 112, ...).
+    # NPU adaptation: A5 FIA requires block_size to be a multiple of 128 in
+    # [128, 1024], so use --page-size 128 with --context-length 1024. Set
+    # abort_repro_warmup_tokens=136 (>= 1 page) so recovery cached_tokens >= 128
+    # > 0, and abort_repro_abort_tokens=1100 (> context length).
+    abort_repro_warmup_tokens = 136
+    abort_repro_abort_tokens = 1100
     extra_args = [
         "--chunked-prefill-size",
         str(ABORT_REPRO_CHUNKED_PREFILL_SIZE),
         "--context-length",
-        str(ABORT_REPRO_CONTEXT_LEN),
+        "1024",
         "--page-size",
-        "16",
+        "128",
         "--max-running-requests",
         "32",
         "--log-level",

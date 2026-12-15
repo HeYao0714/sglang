@@ -29,11 +29,21 @@ import asyncio
 import threading
 import time
 
+import aiohttp
 import requests
 
 from sglang.test.server_fixtures.streaming_session_fixture import (
+    ABORT_REPRO_ABORT_TOKENS,
+    ABORT_REPRO_GEN_LEN,
+    ABORT_REPRO_NON_STREAMING_TOKENS,
+    ABORT_REPRO_ROUNDS,
+    ABORT_REPRO_SESSIONS,
+    ABORT_REPRO_STREAM_TOKENS,
+    ABORT_REPRO_WARMUP_TURNS,
+    _abort_repro_generate,
     _abort_repro_run_all,
     _concurrent_logprob_run,
+    _make_token_sized_ids,
     _stress_run_all,
 )
 
@@ -450,13 +460,153 @@ class StreamingSessionKitMixin:
         self.assertEqual(health.status_code, 200)
 
 
+async def _npu_abort_repro_run_all(
+    base_url: str,
+    tokenizer,
+    warmup_tokens: int = ABORT_REPRO_STREAM_TOKENS,
+    abort_tokens: int = ABORT_REPRO_ABORT_TOKENS,
+) -> None:
+    """Run abort-heavy streaming session repro with configurable warmup/abort lengths."""
+    timeout = aiohttp.ClientTimeout(total=300)
+    async with aiohttp.ClientSession(timeout=timeout) as http:
+        session_ids = []
+        for _ in range(ABORT_REPRO_SESSIONS):
+            async with http.post(
+                base_url + "/open_session",
+                json={"capacity_of_str_len": 50000, "streaming": True},
+            ) as resp:
+                assert resp.status == 200, await resp.text()
+                session_ids.append(await resp.json())
+
+        try:
+            for warmup_turn in range(ABORT_REPRO_WARMUP_TURNS):
+                warmup_tasks = []
+                for session_idx, session_id in enumerate(session_ids):
+                    input_ids = _make_token_sized_ids(
+                        tokenizer,
+                        prefix=f"[warmup={warmup_turn} session={session_idx}]",
+                        min_tokens=warmup_tokens,
+                        max_tokens=warmup_tokens + 8,
+                    )
+                    warmup_tasks.append(
+                        _abort_repro_generate(
+                            base_url,
+                            http,
+                            input_ids,
+                            ABORT_REPRO_GEN_LEN,
+                            session_params={"id": session_id, "rid": None},
+                        )
+                    )
+                await asyncio.gather(*warmup_tasks)
+
+            for round_idx in range(ABORT_REPRO_ROUNDS):
+                mixed_tasks = []
+                for session_idx, session_id in enumerate(session_ids):
+                    input_ids = _make_token_sized_ids(
+                        tokenizer,
+                        prefix=f"[round={round_idx} ok session={session_idx}]",
+                        min_tokens=ABORT_REPRO_STREAM_TOKENS,
+                        max_tokens=ABORT_REPRO_STREAM_TOKENS + 8,
+                    )
+                    mixed_tasks.append(
+                        _abort_repro_generate(
+                            base_url,
+                            http,
+                            input_ids,
+                            ABORT_REPRO_GEN_LEN,
+                            session_params={"id": session_id, "rid": None},
+                        )
+                    )
+
+                for ns_idx in range(2):
+                    input_ids = _make_token_sized_ids(
+                        tokenizer,
+                        prefix=f"[round={round_idx} ns={ns_idx}]",
+                        min_tokens=ABORT_REPRO_NON_STREAMING_TOKENS,
+                        max_tokens=ABORT_REPRO_NON_STREAMING_TOKENS + 8,
+                    )
+                    mixed_tasks.append(
+                        _abort_repro_generate(
+                            base_url,
+                            http,
+                            input_ids,
+                            ABORT_REPRO_GEN_LEN,
+                        )
+                    )
+                await asyncio.gather(*mixed_tasks)
+
+                abort_tasks = []
+                for session_idx, session_id in enumerate(session_ids):
+                    input_ids = _make_token_sized_ids(
+                        tokenizer,
+                        prefix=f"[round={round_idx} abort session={session_idx}]",
+                        min_tokens=abort_tokens,
+                    )
+                    abort_tasks.append(
+                        _abort_repro_generate(
+                            base_url,
+                            http,
+                            input_ids,
+                            ABORT_REPRO_GEN_LEN,
+                            session_params={"id": session_id, "rid": None},
+                            expect_abort=True,
+                        )
+                    )
+                await asyncio.gather(*abort_tasks)
+
+                recovery_tasks = []
+                for session_idx, session_id in enumerate(session_ids):
+                    input_ids = _make_token_sized_ids(
+                        tokenizer,
+                        prefix=f"[round={round_idx} recover session={session_idx}]",
+                        min_tokens=ABORT_REPRO_NON_STREAMING_TOKENS,
+                        max_tokens=ABORT_REPRO_NON_STREAMING_TOKENS + 8,
+                    )
+                    recovery_tasks.append(
+                        _abort_repro_generate(
+                            base_url,
+                            http,
+                            input_ids,
+                            ABORT_REPRO_GEN_LEN,
+                            session_params={"id": session_id, "rid": None},
+                        )
+                    )
+                recovery_results = await asyncio.gather(*recovery_tasks)
+                for result in recovery_results:
+                    assert result is not None
+                    assert result["meta_info"]["cached_tokens"] > 0, result
+
+                health = requests.get(base_url + "/health", timeout=10)
+                if health.status_code != 200:
+                    raise RuntimeError(
+                        f"server unhealthy after round={round_idx}: "
+                        f"{health.status_code} {health.text}"
+                    )
+        finally:
+            for session_id in session_ids:
+                async with http.post(
+                    base_url + "/close_session", json={"session_id": session_id}
+                ) as resp:
+                    assert resp.status == 200, await resp.text()
+
+
 class AbortLeakReproKitMixin:
     """Abort-heavy chunked-prefill leak repro. Backend-neutral."""
+
+    abort_repro_warmup_tokens = ABORT_REPRO_STREAM_TOKENS
+    abort_repro_abort_tokens = ABORT_REPRO_ABORT_TOKENS
 
     def test_abort_heavy_chunked_prefill_does_not_leak(self) -> None:
         requests.post(self.base_url + "/flush_cache")
 
-        asyncio.run(_abort_repro_run_all(self.base_url, self.tokenizer))
+        asyncio.run(
+            _npu_abort_repro_run_all(
+                self.base_url,
+                self.tokenizer,
+                warmup_tokens=self.abort_repro_warmup_tokens,
+                abort_tokens=self.abort_repro_abort_tokens,
+            )
+        )
 
         for i in range(3):
             ids = self.tokenizer.encode(f"Post-session cleanup request {i}.")
